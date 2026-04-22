@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spotify Downloader</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0d0d0d;
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 16px;
+    }
+    .logo { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; }
+    .logo svg { width: 40px; height: 40px; }
+    .logo h1 { font-size: 1.8rem; color: #1db954; }
+    .card {
+      background: #181818;
+      border-radius: 16px;
+      padding: 32px;
+      width: 100%;
+      max-width: 680px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    }
+    label { display: block; font-size: 0.85rem; color: #aaa; margin-bottom: 8px; }
+    .input-row { display: flex; gap: 8px; }
+    input[type="text"] {
+      flex: 1;
+      background: #282828;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 12px 16px;
+      color: #fff;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input[type="text"]:focus { border-color: #1db954; }
+    .btn {
+      background: #1db954;
+      color: #000;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 20px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #1ed760; }
+    .btn:disabled { background: #444; color: #888; cursor: not-allowed; }
+    .btn-red    { background: #e22134; color: #fff; }
+    .btn-red:hover { background: #ff3347; }
+    .btn-gray   { background: #333; color: #fff; }
+    .btn-gray:hover { background: #444; }
+
+    /* Spinner */
+    .spinner {
+      display: flex; justify-content: center; padding: 32px;
+    }
+    .spinner::after {
+      content: '';
+      width: 36px; height: 36px;
+      border: 3px solid #333;
+      border-top-color: #1db954;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Track card */
+    .track-card {
+      background: #282828;
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      margin-top: 20px;
+      animation: fadeIn 0.3s ease;
+    }
+    .track-card img {
+      width: 80px; height: 80px;
+      border-radius: 8px;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+    .track-card .no-img {
+      width: 80px; height: 80px;
+      border-radius: 8px;
+      background: #333;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      flex-shrink: 0;
+    }
+    .track-info { flex: 1; min-width: 0; }
+    .track-info .title {
+      font-size: 1rem; font-weight: 700;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .track-info .artist { font-size: 0.85rem; color: #aaa; margin-top: 3px; }
+    .track-info .duration { font-size: 0.78rem; color: #1db954; margin-top: 4px; }
+    .dl-col { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+    .dl-col button { padding: 8px 14px; font-size: 0.8rem; border-radius: 6px; }
+
+    /* Progress bar */
+    .progress-wrap {
+      margin-top: 8px;
+      background: #333;
+      border-radius: 4px;
+      height: 6px;
+      overflow: hidden;
+      display: none;
+    }
+    .progress-bar {
+      height: 100%;
+      background: #1db954;
+      width: 0%;
+      transition: width 0.3s;
+    }
+    .progress-label { font-size: 0.75rem; color: #aaa; margin-top: 4px; display: none; }
+
+    /* Playlist */
+    .playlist-header {
+      display: flex; gap: 16px; align-items: center;
+      background: #282828;
+      border-radius: 12px;
+      padding: 16px;
+      margin-top: 20px;
+    }
+    .playlist-header img {
+      width: 80px; height: 80px;
+      border-radius: 8px; object-fit: cover;
+    }
+    .playlist-header .info .name { font-size: 1.1rem; font-weight: 700; }
+    .playlist-header .info .meta { font-size: 0.82rem; color: #aaa; margin-top: 4px; }
+    .dl-all-row { display: flex; gap: 8px; margin: 12px 0; }
+    .dl-all-row button { flex: 1; padding: 11px; font-size: 0.85rem; border-radius: 8px; }
+    .track-list { display: flex; flex-direction: column; gap: 8px; }
+    .tl-item {
+      background: #282828;
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+    .tl-item img {
+      width: 48px; height: 48px;
+      border-radius: 6px; object-fit: cover; flex-shrink: 0;
+    }
+    .tl-item .no-img {
+      width: 48px; height: 48px;
+      border-radius: 6px; background: #333;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem; flex-shrink: 0;
+    }
+    .tl-info { flex: 1; min-width: 0; }
+    .tl-info .t { font-size: 0.9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tl-info .a { font-size: 0.78rem; color: #aaa; }
+    .tl-btns { display: flex; gap: 6px; flex-shrink: 0; }
+    .tl-btns button { padding: 6px 10px; font-size: 0.75rem; border-radius: 6px; }
+
+    .error {
+      background: #2a1010; border: 1px solid #e22134;
+      border-radius: 8px; padding: 12px 16px;
+      color: #ff6b6b; font-size: 0.88rem; margin-top: 16px;
+    }
+    .note {
+      font-size: 0.75rem; color: #555;
+      text-align: center; margin-top: 24px; line-height: 1.6;
+    }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+  </style>
+</head>
+<body>
+
+<div class="logo">
+  <svg viewBox="0 0 24 24" fill="#1db954" xmlns="http://www.w3.org/2000/svg">
+    <path d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm4.586 14.424a.622.622 0 01-.857.207c-2.348-1.435-5.304-1.76-8.785-.964a.623.623 0 01-.277-1.215c3.809-.87 7.076-.496 9.712 1.115a.623.623 0 01.207.857zm1.223-2.722a.78.78 0 01-1.072.257c-2.687-1.652-6.785-2.131-9.965-1.166a.78.78 0 01-.973-.519.781.781 0 01.519-.972c3.632-1.102 8.147-.568 11.234 1.328a.78.78 0 01.257 1.072zm.105-2.835C14.692 8.95 9.375 8.775 6.297 9.71a.937.937 0 11-.543-1.794c3.532-1.072 9.404-.865 13.115 1.338a.937.937 0 01-.955 1.613z"/>
+  </svg>
+  <h1>Spotify Downloader</h1>
+</div>
+
+<div class="card">
+  <label for="urlInput">Pega la URL de Spotify (canción, playlist o álbum)</label>
+  <div class="input-row">
+    <input type="text" id="urlInput"
+      placeholder="https://open.spotify.com/track/..." />
+    <button class="btn" id="searchBtn" onclick="handleSearch()">Buscar</button>
+  </div>
+  <div id="result"></div>
+</div>
+
+<p class="note">
+  Requiere el servidor local corriendo (<code>node server.js</code>) y yt-dlp instalado.<br>
+  Solo para uso personal. Respeta los derechos de autor.
+</p>
+
+<script>
+  const API = window.location.origin + '/api';
+
+  function cleanUrl(u) {
+    return u.split('?')[0].replace(/\/intl-[a-z-]+\//, '/');
+  }
+  function detectType(u) {
+    if (/\/track\//.test(u))    return 'track';
+    if (/\/playlist\//.test(u)) return 'playlist';
+    if (/\/album\//.test(u))    return 'album';
+    return null;
+  }
+  function fmtDur(s) {
+    if (!s) return '';
+    return `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+  }
+  function showError(msg) {
+    document.getElementById('result').innerHTML =
+      `<div class="error" style="margin-top:16px;">⚠️ ${msg}</div>`;
+  }
+  function showSpinner() {
+    document.getElementById('result').innerHTML =
+      '<div class="spinner" style="margin-top:16px;"></div>';
+  }
+
+  async function handleSearch() {
+    const raw = document.getElementById('urlInput').value.trim();
+    if (!raw) return;
+    const url  = cleanUrl(raw);
+    const type = detectType(url);
+    if (!type) return showError('URL no reconocida.');
+
+    showSpinner();
+    document.getElementById('searchBtn').disabled = true;
+
+    try {
+      if (type === 'track') {
+        const res  = await fetch(`${API}/info?url=${encodeURIComponent(url)}`);
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        renderTrack(data, url);
+      } else {
+        const res  = await fetch(`${API}/playlist?url=${encodeURIComponent(url)}`);
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        renderPlaylist(data, url);
+      }
+    } catch (e) {
+      showError(e.message);
+    } finally {
+      document.getElementById('searchBtn').disabled = false;
+    }
+  }
+
+  // ── Descarga individual ────────────────────────────────────────────────────
+  async function download(trackUrl, format, title, artist, btnEl) {
+    btnEl.disabled = true;
+    const origText = btnEl.textContent;
+    btnEl.textContent = '⏳ Buscando...';
+
+    let wrap = btnEl.closest('.dl-col, .tl-btns').parentElement.querySelector('.progress-wrap');
+    let bar  = btnEl.closest('.dl-col, .tl-btns').parentElement.querySelector('.progress-bar');
+    let lbl  = btnEl.closest('.dl-col, .tl-btns').parentElement.querySelector('.progress-label');
+
+    if (wrap) { wrap.style.display = 'block'; bar.style.width = '10%'; }
+    if (lbl)  { lbl.style.display = 'block'; lbl.textContent = 'Buscando en YouTube...'; }
+
+    try {
+      const params = new URLSearchParams({ title, artist: artist || '', format });
+      const res = await fetch(`${API}/download?${params}`);
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: 'Error desconocido' }));
+        throw new Error(err.error || 'Error al descargar');
+      }
+
+      if (bar) bar.style.width = '70%';
+      if (lbl) lbl.textContent = 'Recibiendo archivo...';
+
+      const blob     = await res.blob();
+      const dlUrl    = URL.createObjectURL(blob);
+      const a        = document.createElement('a');
+      a.href         = dlUrl;
+      a.download     = `${title || 'descarga'}.${format === 'mp4' ? 'mp4' : 'mp3'}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(dlUrl);
+
+      if (bar) bar.style.width = '100%';
+      if (lbl) lbl.textContent = '✅ Descargado';
+      setTimeout(() => {
+        if (wrap) wrap.style.display = 'none';
+        if (lbl)  lbl.style.display  = 'none';
+        if (bar)  bar.style.width    = '0%';
+      }, 2000);
+
+    } catch (e) {
+      if (lbl) { lbl.textContent = `❌ ${e.message}`; lbl.style.color = '#ff6b6b'; }
+      if (wrap) wrap.style.display = 'none';
+    } finally {
+      btnEl.disabled    = false;
+      btnEl.textContent = origText;
+    }
+  }
+
+  // ── Render track ───────────────────────────────────────────────────────────
+  function renderTrack(d, url) {
+    const thumb = d.thumbnail || d.thumbnails?.[0]?.url || '';
+    const title = d.title || 'Desconocido';
+    const artist = d.artist || d.uploader || '';
+    const dur   = fmtDur(d.duration);
+
+    document.getElementById('result').innerHTML = `
+      <div class="track-card" id="tc-main">
+        ${thumb
+          ? `<img src="${thumb}" alt="cover" />`
+          : `<div class="no-img">🎵</div>`}
+        <div class="track-info">
+          <div class="title">${title}</div>
+          <div class="artist">${artist}</div>
+          ${dur ? `<div class="duration">⏱ ${dur}</div>` : ''}
+          <div class="progress-wrap"><div class="progress-bar"></div></div>
+          <div class="progress-label"></div>
+        </div>
+        <div class="dl-col">
+          <button class="btn"         onclick="download('','mp3','${esc(title)}','${esc(artist)}',this)">⬇ MP3</button>
+          <button class="btn btn-red" onclick="download('','mp4','${esc(title)}','${esc(artist)}',this)">⬇ MP4</button>
+          ${thumb ? `<button class="btn btn-gray" onclick="dlImg('${thumb}','${esc(title)}')">🖼 Cover</button>` : ''}
+        </div>
+      </div>`;
+  }
+
+  // ── Render playlist ────────────────────────────────────────────────────────
+  function renderPlaylist(data, url) {
+    const { title, thumbnail, entries } = data;
+
+    let html = `
+      <div class="playlist-header">
+        ${thumbnail ? `<img src="${thumbnail}" alt="cover" />` : `<div class="no-img" style="width:80px;height:80px;border-radius:8px;background:#333;display:flex;align-items:center;justify-content:center;font-size:2rem;">🎵</div>`}
+        <div class="info">
+          <div class="name">${title || 'Playlist'}</div>
+          <div class="meta">${entries.length} canciones</div>
+        </div>
+      </div>
+      <div class="dl-all-row">
+        <button class="btn"     id="dlAllMp3" onclick="downloadAll('mp3')">⬇ Descargar todo MP3</button>
+        <button class="btn btn-red" id="dlAllMp4" onclick="downloadAll('mp4')">⬇ Descargar todo MP4</button>
+      </div>
+      <div class="track-list" id="trackList">`;
+
+    entries.forEach((t, i) => {
+      const thumb = t.thumbnail || thumbnail || '';
+      html += `
+        <div class="tl-item" id="tl-${i}">
+          ${thumb ? `<img src="${thumb}" alt="" />` : `<div class="no-img">🎵</div>`}
+          <div class="tl-info">
+            <div class="t">${t.title || 'Desconocido'}</div>
+            <div class="a">${t.artist || ''}</div>
+            <div class="progress-wrap"><div class="progress-bar"></div></div>
+            <div class="progress-label"></div>
+          </div>
+          <div class="tl-btns">
+            <button class="btn"         onclick="download('','mp3','${esc(t.title)}','${esc(t.artist)}',this)">MP3</button>
+            <button class="btn btn-red" onclick="download('','mp4','${esc(t.title)}','${esc(t.artist)}',this)">MP4</button>
+          </div>
+        </div>`;
+    });
+
+    html += '</div>';
+    document.getElementById('result').innerHTML = html;
+
+    // Guardar entries para downloadAll
+    window._entries = entries;
+  }
+
+  async function downloadAll(format) {
+    const entries = window._entries || [];
+    const btnId   = format === 'mp3' ? 'dlAllMp3' : 'dlAllMp4';
+    document.getElementById(btnId).disabled = true;
+
+    for (let i = 0; i < entries.length; i++) {
+      const t   = entries[i];
+      const row = document.getElementById(`tl-${i}`);
+      const btn = row?.querySelectorAll('.tl-btns button')[format === 'mp3' ? 0 : 1];
+      if (btn) await download('', format, t.title, t.artist, btn);
+    }
+
+    document.getElementById(btnId).disabled = false;
+  }
+
+  function dlImg(url, name) {
+    const a = document.createElement('a');
+    a.href = url; a.download = `${name}_cover.jpg`;
+    a.target = '_blank';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  }
+
+  function esc(s) {
+    return (s || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+  }
+
+  document.getElementById('urlInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') handleSearch();
+  });
+</script>
+</body>
+</html>
